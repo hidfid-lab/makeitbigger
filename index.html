@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 短影音轉化提示詞產生器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+    .panel-content {
+      transition: opacity 0.18s ease;
+    }
+    .panel-content.collapsed {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-rose-500 selection:text-white">
+  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 頂部工具列：徽章、狀態提示、套用預設與非阻斷重設 -->
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2 mb-1.5">
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-red-600/20 text-red-300 border border-red-500/40">
+            15s 三段式工作流（3 × 5s）
+          </span>
+          <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-purple-600/20 text-purple-300 border border-purple-500/40">
+            15-SECOND FULL VIDEO PROMPT 紫色專屬區
+          </span>
+          <span id="saveStatusBadge" class="px-2.5 py-0.5 text-xs rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/50">
+            狀態已自動儲存
+          </span>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">AI 短影音轉化提示詞產生器</h1>
+        <p class="text-sm text-slate-400 mt-1">
+          四種轉化模式・三段同一首背景音樂無縫相接・<code class="text-rose-300">@0–@5</code> 為 6 張參考圖槽位（共 6 張關鍵畫面參考圖槽位 @0 至 @5，非秒數）
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          onclick="applyCurrentModeDefaults()"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium bg-red-600 hover:bg-red-700 text-white transition cursor-pointer shadow-sm"
+        >
+          套用目前模式預設
+        </button>
+        <button type="button" onclick="setAllSections(false)" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">全部展開</button>
+        <button type="button" onclick="setAllSections(true)" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">全部收合</button>
+        <button
+          type="button"
+          onclick="requestResetAll()"
+          class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+        >
+          重設全部狀態
+        </button>
+      </div>
+    </header>
+
+    <!-- 非阻斷式重設確認條 -->
+    <div id="resetConfirmBar" class="hidden bg-red-950/70 border border-red-600/60 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="text-sm text-red-100">
+        確定要清除所有輸入內容、下拉選單與收合狀態，並還原為預設值嗎？
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          onclick="confirmResetAll()"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+        >
+          確認重設
+        </button>
+        <button
+          type="button"
+          onclick="cancelResetAll()"
+          class="px-3.5 py-1.5 rounded-lg text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+        >
+          取消
+        </button>
+      </div>
+    </div>
+
+    <!-- 左右雙欄主工作區 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 左欄（7/12） -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- 左 1：選擇核心轉化模式 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <label for="modeSelect" class="text-base font-bold text-white">選擇核心轉化模式</label>
+            <select
+              id="modeSelect"
+              onchange="selectMode(this.value)"
+              class="w-full sm:w-72 rounded-xl bg-slate-950 border border-rose-500/60 focus:border-rose-400 focus:outline-none px-3.5 py-2 text-sm font-medium text-white shadow-sm cursor-pointer"
+            >
+              <option value="inflate">充氣放大（Inflate Expansion）</option>
+              <option value="assemble">拆解到組裝（Disassembly to Assembly）</option>
+              <option value="sprout">小苗到長大（Sprout to Full Growth）</option>
+              <option value="unfold">扁平展開（Flat or Folded to Expanded 3D）</option>
+            </select>
+          </div>
+          <div class="pt-2.5 border-t border-slate-800/80 space-y-1 text-xs">
+            <div id="activeModeLabel" class="text-rose-300 font-semibold">目前模式：充氣放大（Inflate Expansion）</div>
+            <div id="activeModeDesc" class="text-slate-400">從迷你或原尺寸狀態膨脹成圓潤充氣造型，帶微彈回彈感</div>
+          </div>
+        </section>
+
+        <!-- 左 2：CHINESE SUBJECT & TRANSLATION HELPER · 中翻英轉譯指令 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_translation_helper">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_translation_helper')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[220px]"
+            >
+              <span id="chevron_sec_translation_helper" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">CHINESE SUBJECT & TRANSLATION HELPER · 中翻英轉譯指令</div>
+                <div class="text-xs text-slate-400 mt-0.5">輸入 1～3 個中文主體與補充偏好，產生中翻英轉譯指令給 AI</div>
+              </div>
+            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="copyTranslationPrompt(this)"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+              >
+                一鍵複製轉譯指令
+              </button>
+            </div>
+          </div>
+
+          <div id="body_sec_translation_helper" class="panel-content collapsed p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-slate-400">填入「中文主體 1（0–5s）」會自動同步至主體與時間軸起段；可再補 2～3 與偏好</span>
+              <button
+                type="button"
+                onclick="fillChineseComboSample()"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer shadow-sm"
+              >
+                填入中文組合案例
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div>
+                <label for="cnSubject1" class="block text-xs font-medium text-rose-300 mb-1.5">中文主體 1（0–5s 起點／核心主體）</label>
+                <input
+                  id="cnSubject1"
+                  type="text"
+                  placeholder="例如：迷你霧面奶茶色保溫瓶"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label for="cnSubject2" class="block text-xs font-medium text-slate-300 mb-1.5">中文主體 2（選填）</label>
+                <input
+                  id="cnSubject2"
+                  type="text"
+                  placeholder="例如：可拆式矽膠提把與防滑底座"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label for="cnSubject3" class="block text-xs font-medium text-slate-300 mb-1.5">中文主體 3（選填）</label>
+                <input
+                  id="cnSubject3"
+                  type="text"
+                  placeholder="例如：圓潤飽滿的充氣質感放大版"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label for="cnPreferences" class="block text-xs font-medium text-slate-300 mb-1.5">補充偏好與視覺要求</label>
+                <input
+                  id="cnPreferences"
+                  type="text"
+                  placeholder="例如：自然光木桌、保留真實材質紋理、三段音樂同一首無縫相接"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label for="translationTargetStyle" class="block text-xs font-medium text-slate-300 mb-1.5">轉譯輸出風格偏好</label>
+                <select
+                  id="translationTargetStyle"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-sm text-white"
+                >
+                  <option value="Commercial realistic product motion + locked camera + continuous single-track BGM">寫實商拍動態＋鎖定鏡頭＋同一首連續背景音樂</option>
+                  <option value="Tactile material closeup + crisp assembly/expansion physics + seamless 15s music flow">細膩材質特寫＋清晰物理轉化＋15秒無縫音樂節奏</option>
+                  <option value="Clean e-commerce showcase + natural studio daylight + coherent 3x5s progression">乾淨電商展示＋自然日光桌面＋三段5秒連貫推進</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 左 3：Generated Translation Instruction · 產出轉譯指令 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_generated_translation">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_generated_translation')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[220px]"
+            >
+              <span id="chevron_sec_generated_translation" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">Generated Translation Instruction · 產出轉譯指令</div>
+                <div class="text-xs text-slate-400 mt-0.5">可獨立開合；收合與展開時皆可直接一鍵複製產出轉譯指令</div>
+              </div>
+            </button>
+            <div class="flex items-center gap-2">
+            </div>
+          </div>
+
+          <div id="body_sec_generated_translation" class="panel-content collapsed p-5">
+            <textarea
+              id="generatedTranslationBox"
+              rows="7"
+              readonly
+              class="w-full rounded-xl bg-slate-950 border border-slate-800 p-3.5 text-xs leading-relaxed text-slate-200 font-mono focus:outline-none"
+            ></textarea>
+          </div>
+        </section>
+
+        <!-- 左 4：SMART PARSE & AUTO-FILL · 智慧解析一鍵全填 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_smart_parse">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_smart_parse')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[220px]"
+            >
+              <span id="chevron_sec_smart_parse" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">SMART PARSE & AUTO-FILL · 智慧解析一鍵全填</div>
+                <div class="text-xs text-slate-400 mt-0.5">貼上 AI 回傳文字後一鍵填入主體、場景、起終點與三段 5 秒時間軸（保留鎖定運鏡與同一首無縫音樂）</div>
+              </div>
+            </button>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="runSmartParse(this)"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer"
+              >
+                一鍵解析並全填
+              </button>
+            </div>
+          </div>
+
+          <div id="body_sec_smart_parse" class="panel-content collapsed p-5 space-y-3">
+            <textarea
+              id="smartParseInput"
+              rows="5"
+              placeholder="貼上外部 AI 回傳的英文或中英對照描述（可包含 Subject、Environment / Lighting、Start State、End State、0-5s、5-10s、10-15s 等段落）..."
+              class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none p-3.5 text-xs leading-relaxed text-slate-100 font-mono"
+            ></textarea>
+            <div id="smartParseFeedback" class="text-xs text-slate-400">
+              提示：支援辨識常見標籤如 <code class="text-rose-300">Subject:</code>、<code class="text-rose-300">Environment:</code>、<code class="text-rose-300">Start State:</code>、<code class="text-rose-300">End State:</code>、<code class="text-rose-300">0-5s:</code>、<code class="text-rose-300">5-10s:</code>、<code class="text-rose-300">10-15s:</code> 或自然段落。
+            </div>
+          </div>
+        </section>
+
+        <!-- 左 5：CORE SUBJECT, CAMERA & AUDIO -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_core_subject_audio">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_core_subject_audio')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[220px]"
+            >
+              <span id="chevron_sec_core_subject_audio" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">CORE SUBJECT, CAMERA & AUDIO</div>
+                <div class="text-xs text-slate-400 mt-0.5">以下四項主體與起終點欄位皆為選填，切換模式、套用預設、填中文案例或智慧解析時會自動帶入；留白時會自動略過或以安全預設補齊</div>
+                <div class="mt-1.5">
+                  <span class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-rose-950/80 text-rose-300 border border-rose-700/40">
+                    三段音樂同一首・無縫相接
+                  </span>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div id="body_sec_core_subject_audio" class="panel-content collapsed p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="coreSubject" class="block text-xs font-medium text-slate-300 mb-1">核心商品／主體名稱與質感（選填）</label>
+                <div class="text-[11px] text-slate-400 mb-1.5">例如：商品轉化系列（原木積木、霧面隨行杯、桌面迷你燈）</div>
+                <textarea
+                  id="coreSubject"
+                  rows="2"
+                  placeholder="商品轉化系列（原木積木、霧面隨行杯、桌面迷你燈）"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs text-white"
+                ></textarea>
+              </div>
+              <div>
+                <label for="environmentLighting" class="block text-xs font-medium text-slate-300 mb-1">環境／桌面材質／光線與背景（選填）</label>
+                <div class="text-[11px] text-slate-400 mb-1.5">例如：warm light oak tabletop with soft natural daylight and clean background</div>
+                <textarea
+                  id="environmentLighting"
+                  rows="2"
+                  placeholder="warm light oak tabletop with soft natural daylight and clean background"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs text-white"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="startState" class="block text-xs font-medium text-slate-300 mb-1">整體起點狀態補充 (Start State)（選填）</label>
+                <div class="text-[11px] text-slate-400 mb-1.5">例如：compact miniature starting form with clean surface details</div>
+                <textarea
+                  id="startState"
+                  rows="2"
+                  placeholder="compact miniature starting form with clean surface details"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs text-white"
+                ></textarea>
+              </div>
+              <div>
+                <label for="endState" class="block text-xs font-medium text-slate-300 mb-1">整體終點狀態補充 (End State)（選填）</label>
+                <div class="text-[11px] text-slate-400 mb-1.5">例如：oversized puffed inflated form with subtle crease tension and clean settle</div>
+                <textarea
+                  id="endState"
+                  rows="2"
+                  placeholder="oversized puffed inflated form with subtle crease tension and clean settle"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs text-white"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <div>
+                <label for="cameraLock" class="block text-xs font-medium text-slate-300 mb-1.5">運鏡鎖定（Locked Camera）</label>
+                <select
+                  id="cameraLock"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-xs text-white"
+                >
+                  <option value="Locked static tripod eye-level shot, zero camera drift, consistent framing across 0-15s">固定三腳架平視鏡頭（0–15s 零位移鎖定）</option>
+                  <option value="Locked macro-friendly tabletop framing, steady exposure and white balance throughout">固定桌面中近景構圖（全程曝光與白平衡鎖定）</option>
+                  <option value="Locked 45-degree product angle on fixed mount, no pan or zoom shift">固定 45 度商品視角（不推拉、不橫移）</option>
+                </select>
+              </div>
+              <div>
+                <label for="musicTrackStyle" class="block text-xs font-medium text-slate-300 mb-1.5">同一首背景音樂風格（Single Continuous Track）</label>
+                <select
+                  id="musicTrackStyle"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-xs text-white"
+                >
+                  <option value="Warm acoustic marimba & light electronic pulse, one single continuous background music track seamlessly flowing from 0s to 15s without track switch">溫暖木琴與輕電子脈動（單一曲目 0–15s 無縫流暢）</option>
+                  <option value="Upbeat clean indie pop groove, one continuous track with smooth beat progression across 0-15s">輕快乾淨獨立流行節奏（單一曲目 0–15s 拍點連貫）</option>
+                  <option value="Minimalist modern synth & soft percussion, single uninterrupted background music track from 0s to 15s">極簡現代合成器與柔和打擊（單一曲目 0–15s 不中斷）</option>
+                </select>
+              </div>
+              <div>
+                <label for="audioContinuityRule" class="block text-xs font-medium text-slate-300 mb-1.5">音樂無縫銜接規則</label>
+                <select
+                  id="audioContinuityRule"
+                  class="persist-input w-full rounded-xl bg-slate-950 border border-slate-700 focus:border-rose-500 focus:outline-none px-3 py-2 text-xs text-white"
+                >
+                  <option value="Strict single-track continuity across 0-5s, 5-10s, and 10-15s; seamless audio bridge with zero song change or abrupt cut">嚴格同一首音樂貫穿三段 5s，無縫銜接不換曲</option>
+                  <option value="Continuous phrase and tempo across 0-15s with natural build-up at 5s and resolution at 15s">0–15s 同一首樂曲持續推進，5s 過渡、15s 收尾</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 左 6：進階物理與防呆設定 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_physics_guardrails">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_physics_guardrails')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[220px]"
+            >
+              <span id="chevron_sec_physics_guardrails" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">進階物理與防呆設定</div>
+                <div class="text-xs text-slate-400 mt-0.5">控制接觸物理、防穿幫與防亂變形防呆規則</div>
+              </div>
+            </button>
+          </div>
+
+          <div id="body_sec_physics_guardrails" class="panel-content collapsed p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+              <input type="checkbox" id="guardContactShadow" checked class="persist-input mt-0.5 accent-rose-600" />
+              <span>維持真實接觸陰影與桌面支撐，避免物品懸空或穿模</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+              <input type="checkbox" id="guardIdentityLock" checked class="persist-input mt-0.5 accent-rose-600" />
+              <span>鎖定主體材質、色彩與結構特徵，禁止中途變成無關物品</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+              <input type="checkbox" id="guardNoFakeGlitch" checked class="persist-input mt-0.5 accent-rose-600" />
+              <span>禁止廉價閃光、亂飛粒子與誇張魔術特效，強調自然物理動態</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs text-slate-200 cursor-pointer">
+              <input type="checkbox" id="guardSeamlessAudio" checked class="persist-input mt-0.5 accent-rose-600" />
+              <span>強制三段 5 秒使用同一首背景音樂並無縫相接，不切歌</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- 右 1：15-SECOND TIMELINE (3 × 5S) · 三段 5 秒時間軸細節 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_timeline">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_timeline')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[200px]"
+            >
+              <span id="chevron_sec_timeline" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">15-SECOND TIMELINE (3 × 5S) · 三段 5 秒時間軸細節</div>
+                <div class="text-xs text-slate-400 mt-0.5">0–5s / 5–10s / 10–15s 三段推進・同一首背景音樂無縫相接</div>
+              </div>
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+            </div>
+          </div>
+
+          <div id="body_sec_timeline" class="panel-content collapsed p-5 space-y-3">
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-1.5">
+              <div class="text-xs font-bold text-rose-300">第一段（0–5s）：起點建立與微動態</div>
+              <textarea
+                id="seg0to5"
+                rows="3"
+                class="persist-input w-full rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs leading-relaxed text-slate-100"
+              ></textarea>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-1.5">
+              <div class="text-xs font-bold text-rose-300">第二段（5–10s）：核心轉化與無縫過渡</div>
+              <textarea
+                id="seg5to10"
+                rows="3"
+                class="persist-input w-full rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs leading-relaxed text-slate-100"
+              ></textarea>
+            </div>
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-1.5">
+              <div class="text-xs font-bold text-rose-300">第三段（10–15s）：成型定格與音樂收尾</div>
+              <textarea
+                id="seg10to15"
+                rows="3"
+                class="persist-input w-full rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none p-2.5 text-xs leading-relaxed text-slate-100"
+              ></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- 右 2：@0 – @5 REFERENCE IMAGES · 起點與終點參考圖提示詞（@0 – @5） -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_ref_images">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_ref_images')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[200px]"
+            >
+              <span id="chevron_sec_ref_images" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">@0 – @5 REFERENCE IMAGES · 起點與終點參考圖提示詞（@0 – @5）</div>
+                <div class="text-xs text-slate-400 mt-0.5">共 6 張關鍵畫面參考圖槽位（@0 至 @5），非秒數</div>
+              </div>
+            </button>
+            <div class="flex flex-wrap items-center gap-2">
+            </div>
+          </div>
+
+          <div id="body_sec_ref_images" class="panel-content collapsed p-5 space-y-3">
+            <!-- 由 JS 渲染 @0 至 @5 共 6 個槽位 -->
+          </div>
+        </section>
+
+      </div>
+
+      <!-- 右欄（5/12） -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- 輸出面板（四分頁・固定於視窗內） -->
+        <section class="bg-slate-900 border border-purple-500/50 rounded-2xl shadow-xl overflow-hidden lg:sticky lg:top-4">
+          <div class="px-4 pt-3 pb-1 text-xs font-bold text-purple-200">輸出面板 · 三段同一首音樂無縫相接</div>
+          <div id="outTabs" class="flex gap-1.5 p-2 border-b border-purple-500/30 overflow-x-auto"></div>
+          <textarea id="outBox" rows="16" readonly aria-label="輸出內容"
+            class="w-full bg-slate-950 p-3.5 text-xs leading-relaxed font-mono text-purple-100 focus:outline-none"></textarea>
+          <div class="flex gap-2 p-3 border-t border-purple-500/30">
+            <button type="button" onclick="copyActiveTab(this)"
+              class="flex-1 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-sm font-semibold text-white transition cursor-pointer">複製此頁</button>
+            <button type="button" onclick="copyEverything(this)"
+              class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 border border-slate-700 transition cursor-pointer">全部複製</button>
+          </div>
+        </section>
+
+        <!-- 右 5：使用說明 -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_user_guide">
+          <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
+            <button
+              type="button"
+              onclick="toggleSection('sec_user_guide')"
+              class="flex items-start gap-2.5 text-left cursor-pointer group flex-1 min-w-[200px]"
+            >
+              <span id="chevron_sec_user_guide" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
+              <div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">使用說明</div>
+                <div class="text-xs text-slate-400 mt-0.5">快速了解轉化模式、時間軸與 @0–@5 參考圖槽位分工、同一首背景音樂無縫相接與一鍵複製操作</div>
+              </div>
+            </button>
+          </div>
+
+          <div id="body_sec_user_guide" class="panel-content collapsed p-5 space-y-2 text-xs text-slate-300 leading-relaxed">
+            <div><strong class="text-white">1. 選擇核心轉化模式：</strong>可隨時切換充氣放大、拆解到組裝、小苗到長大、扁平展開四種模式，或於中翻英轉譯指令填入中文主體（中文主體 1 會自動同步至主體與 0–5s 起段）。</div>
+            <div><strong class="text-white">2. 三段 5 秒時間軸與 @0–@5 參考圖槽位分工：</strong>15-SECOND TIMELINE (3 × 5S) 負責 0–5s / 5–10s / 10–15s 三段動態推進；@0 – @5 REFERENCE IMAGES 為共 6 張關鍵畫面參考圖槽位（@0 至 @5，非秒數），可在右側「輸出面板」分頁複製單頁或全部。</div>
+            <div><strong class="text-white">3. 運鏡鎖定與同一首背景音樂無縫相接：</strong>三段 5 秒全程維持同一首背景音樂無縫銜接；15-SECOND FULL VIDEO PROMPT 維持紫色專屬配置，其餘工作流按鈕採用紅色底色配置。</div>
+            <div><strong class="text-white">4. 狀態自動記憶：</strong>所有輸入、下拉選單、勾選框與各區塊開合狀態皆會自動保存，並可隨時重設。</div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 本地儲存鍵值，用於保存所有表單欄位、轉化模式與收合狀態
+    const STORAGE_KEY = "ai_video_transform_generator_v2026_12_02_complete";
+
+    // 當主體、環境或起終點欄位留白時使用的安全預設值
+    const SAFE_DEFAULTS = {
+      coreSubject: "商品轉化系列（原木積木、霧面隨行杯、桌面迷你燈）",
+      environmentLighting: "warm light oak tabletop with soft natural daylight and clean background",
+      startState: "compact miniature starting form with clean surface details",
+      endState: "oversized puffed inflated form with subtle crease tension and clean settle"
+    };
+
+    // 四種轉化模式設定
+    const MODE_CONFIG = {
+      inflate: {
+        name: "充氣放大（Inflate Expansion）",
+        desc: "從迷你或原尺寸狀態膨脹成圓潤充氣造型，帶微彈回彈感",
+        coreSubject: "商品轉化系列（原木積木、霧面隨行杯、桌面迷你燈）expanding smoothly into a plump rounded inflated form with subtle taut creases and elastic rebound while keeping original material identity",
+        environmentLighting: "warm light oak tabletop with soft natural daylight and clean background",
+        startState: "compact miniature starting form with clean surface details",
+        endState: "oversized puffed inflated form with subtle crease tension and clean settle",
+        seg0to5: "0-5s: Start from compact base state on the table with gentle pre-expansion tension and subtle surface micro-flex; same single continuous background music track begins smoothly.",
+        seg5to10: "5-10s: Smooth progressive inflation and volume expansion with natural crease tension and slight elastic bounce, keeping camera locked and continuing the exact same background music track seamlessly.",
+        seg10to15: "10-15s: Settle into full rounded inflated form with gentle damped rebound and clean hero framing, finishing the same single background music track seamlessly without track switch.",
+        refs: [
+          "Reference @0 (Start Compact State): Compact initial object resting cleanly on the tabletop in neutral lighting.",
+          "Reference @1 (Early Inflation Keyframe): Slight expansion and subtle surface tension starting from @0 on the same surface.",
+          "Reference @2 (Mid Inflation Keyframe): Mid-stage rounded swell with realistic creases and consistent lighting.",
+          "Reference @3 (Near-Full Expansion): High-volume inflated silhouette maintaining core design details and color tone.",
+          "Reference @4 (Rebound Peak): Slight elastic overshoot before settling into final proportion.",
+          "Reference @5 (Final Expanded State): Complete plump inflated form in stable hero composition."
+        ]
+      },
+      assemble: {
+        name: "拆解到組裝（Disassembly to Assembly）",
+        desc: "從散落零件開始，經中段飛起對齊靠攏，卡合為完整成品",
+        coreSubject: "Modular product parts（原木積木、霧面隨行杯、桌面迷你燈）aligning smoothly and snapping together into a cohesive finished unit with realistic mechanical contact",
+        environmentLighting: "clean studio-grade light oak tabletop with soft natural daylight and crisp contact shadows",
+        startState: "disassembled individual parts laid out cleanly on the surface with clear alignment angles",
+        endState: "fully assembled cohesive finished product locked firmly in place with zero drift",
+        seg0to5: "0-5s: Individual disassembled parts sit neatly on the surface with subtle alignment vibration; same single continuous background music track starts smoothly.",
+        seg5to10: "5-10s: Parts lift slightly along clean geometric paths and align accurately into position, keeping camera locked and continuing the exact same background music track seamlessly.",
+        seg10to15: "10-15s: Final components lock into place with a crisp solid settle and zero drift, continuing the same single background music track seamlessly to 15s.",
+        refs: [
+          "Reference @0 (Disassembled Layout): Separate parts arranged clearly on the tabletop before assembly.",
+          "Reference @1 (Initial Alignment): First sub-parts beginning to face their mating angles in the same scene.",
+          "Reference @2 (Mid-Assembly): Core components coming together with visible alignment precision.",
+          "Reference @3 (Secondary Attachment): Secondary parts or accessories approaching final slots.",
+          "Reference @4 (Pre-Lock Close Fit): Nearly assembled unit right before final mechanical seating.",
+          "Reference @5 (Fully Assembled State): Complete unified product resting cleanly in final pose."
+        ]
+      },
+      sprout: {
+        name: "小苗到長大（Sprout to Full Growth）",
+        desc: "從種子或幼苗抽高展葉，長成完整植株或創意對照造型",
+        coreSubject: "Botanical & creative counterpart（桌面迷你燈與自然植栽造型）growing steadily into a lush, full-bodied form with natural stem elongation and leaf unfurling",
+        environmentLighting: "warm sunlit oak tabletop with soft natural daylight and clean background",
+        startState: "compact young sprout or miniature starting base on the tabletop with delicate early details",
+        endState: "full lush grown form standing steadily with balanced silhouette and calm settle",
+        seg0to5: "0-5s: Small sprout or seed base in soil/pot with gentle fresh leaf unfurling; same single continuous background music track begins smoothly.",
+        seg5to10: "5-10s: Stem rises steadily and leaves open outward with organic growth rhythm, keeping camera locked and continuing the exact same background music track seamlessly.",
+        seg10to15: "10-15s: Full healthy growth reached with calm natural sway and balanced composition, continuing the exact same background music track seamlessly.",
+        refs: [
+          "Reference @0 (Sprout / Start State): Fresh young sprout or initial base in the pot under natural light.",
+          "Reference @1 (Early Stem Rise): Initial vertical stem extension and tender leaf separation.",
+          "Reference @2 (Mid Growth): Expanding leaves and fuller structure with consistent lighting.",
+          "Reference @3 (Dense Mid-Late Stage): Richer branching/foliage volume while preserving pot and background.",
+          "Reference @4 (Near Full Growth): Almost complete mature form with natural leaf orientation.",
+          "Reference @5 (Full Growth State): Complete lush form in steady final framing."
+        ]
+      },
+      unfold: {
+        name: "扁平展開（Flat or Folded to Expanded 3D）",
+        desc: "從扁平或折疊壓縮狀態順著結構打開，展開為立體造型",
+        coreSubject: "Foldable structural object（原木積木、霧面隨行杯、桌面迷你燈）unfolding smoothly along natural creases into a sturdy three-dimensional form",
+        environmentLighting: "warm light oak tabletop with soft natural daylight and clean background",
+        startState: "flat or folded compact starting form resting cleanly on the tabletop with crisp crease lines",
+        endState: "fully unfolded 3D form standing stably with clean edges and calm final settle",
+        seg0to5: "0-5s: Flat or folded compact piece rests on the table with subtle edge lift; same single continuous background music track starts smoothly.",
+        seg5to10: "5-10s: Hinges and folds open smoothly in sequence into a 3D structure, keeping camera locked and continuing the exact same background music track seamlessly.",
+        seg10to15: "10-15s: Full 3D structure stands stably with crisp edges and clean settle, continuing the exact same background music track seamlessly.",
+        refs: [
+          "Reference @0 (Flat / Folded State): Compact flat or folded starting profile on the surface.",
+          "Reference @1 (First Fold Open): Initial hinge opening with clean crease geometry.",
+          "Reference @2 (Half Unfolded): Mid-way three-dimensional opening showing emerging depth.",
+          "Reference @3 (Structural Expansion): Walls or panels extending into their 3D geometry.",
+          "Reference @4 (Final Latch / Corner Settle): Final edges aligning into stable 3D posture.",
+          "Reference @5 (Expanded 3D State): Fully unfolded three-dimensional form in locked framing."
+        ]
+      }
+    };
+
+    // 所有可獨立展開／收合的區塊清單
+    const COLLAPSIBLE_IDS = [
+      "sec_translation_helper",
+      "sec_generated_translation",
+      "sec_smart_parse",
+      "sec_core_subject_audio",
+      "sec_physics_guardrails",
+      "sec_timeline",
+      "sec_ref_images",
+      "sec_user_guide"
+    ];
+
+    function createDefaultState() {
+      return {
+        coreSubjectDirty: false,
+        mode: "inflate",
+        cnSubject1: "",
+        cnSubject2: "",
+        cnSubject3: "",
+        cnPreferences: "自然光木桌、保留真實材質紋理、三段 5 秒使用同一首背景音樂無縫相接",
+        translationTargetStyle: "Commercial realistic product motion + locked camera + continuous single-track BGM",
+        smartParseInput: "",
+        coreSubject: MODE_CONFIG.inflate.coreSubject,
+        environmentLighting: MODE_CONFIG.inflate.environmentLighting,
+        startState: MODE_CONFIG.inflate.startState,
+        endState: MODE_CONFIG.inflate.endState,
+        cameraLock: "Locked static tripod eye-level shot, zero camera drift, consistent framing across 0-15s",
+        musicTrackStyle: "Warm acoustic marimba & light electronic pulse, one single continuous background music track seamlessly flowing from 0s to 15s without track switch",
+        audioContinuityRule: "Strict single-track continuity across 0-5s, 5-10s, and 10-15s; seamless audio bridge with zero song change or abrupt cut",
+        guardContactShadow: true,
+        guardIdentityLock: true,
+        guardNoFakeGlitch: true,
+        guardSeamlessAudio: true,
+        seg0to5: MODE_CONFIG.inflate.seg0to5,
+        seg5to10: MODE_CONFIG.inflate.seg5to10,
+        seg10to15: MODE_CONFIG.inflate.seg10to15,
+        refs: [...MODE_CONFIG.inflate.refs],
+        collapsed: {
+          sec_translation_helper: true,
+          sec_generated_translation: true,
+          sec_smart_parse: true,
+          sec_core_subject_audio: true,
+          sec_physics_guardrails: true,
+          sec_timeline: true,
+          sec_ref_images: true,
+          sec_full_video_prompt: true,
+          sec_flow_360p: true,
+          sec_user_guide: true
+        }
+      };
+    }
+
+    let state = createDefaultState();
+
+    function getEffectiveCoreSubject() {
+      const v = (state.coreSubject || "").trim();
+      return v || SAFE_DEFAULTS.coreSubject;
+    }
+
+    function getEffectiveEnvironment() {
+      const v = (state.environmentLighting || "").trim();
+      return v || SAFE_DEFAULTS.environmentLighting;
+    }
+
+    function getEffectiveStartState() {
+      const v = (state.startState || "").trim();
+      return v || SAFE_DEFAULTS.startState;
+    }
+
+    function getEffectiveEndState() {
+      const v = (state.endState || "").trim();
+      return v || SAFE_DEFAULTS.endState;
+    }
+
+    // 渲染 @0 至 @5 共 6 個參考圖槽位
+    function renderRefSlots() {
+      const grid = document.getElementById("body_sec_ref_images");
+      if (!grid) return;
+      grid.innerHTML = "";
+      for (let i = 0; i < 6; i++) {
+        const card = document.createElement("div");
+        card.className = "rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1.5";
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-rose-300">參考圖槽位 @${i}（共 6 張槽位 @0 至 @5）</span>
+            <button
+              type="button"
+              onclick="copySingleRef(${i}, this)"
+              class="px-2 py-1 rounded text-[11px] font-medium bg-slate-800 hover:bg-red-600 text-slate-200 hover:text-white transition cursor-pointer"
+            >
+              複製 @${i}
+            </button>
+          </div>
+          <textarea
+            id="refSlot_${i}"
+            rows="2"
+            oninput="handleRefSlotInput(${i}, this.value)"
+            class="w-full rounded-lg bg-slate-900 border border-slate-700 focus:border-rose-500 focus:outline-none p-2 text-xs leading-relaxed text-slate-100"
+          ></textarea>
+        `;
+        grid.appendChild(card);
+        const ta = card.querySelector(`#refSlot_${i}`);
+        ta.value = state.refs[i] || "";
+      }
+    }
+
+    function handleRefSlotInput(index, val) {
+      state.refs[index] = val;
+      rebuildAllOutputs();
+      saveState();
+    }
+
+    function syncInputsFromState() {
+      const validMode = MODE_CONFIG[state.mode] ? state.mode : "inflate";
+      const modeSelect = document.getElementById("modeSelect");
+      if (modeSelect) modeSelect.value = validMode;
+
+      document.querySelectorAll(".persist-input").forEach((el) => {
+        if (!(el.id in state)) return;
+        if (el.type === "checkbox") {
+          el.checked = Boolean(state[el.id]);
+        } else {
+          el.value = state[el.id] ?? "";
+        }
+      });
+      renderRefSlots();
+      updateModeHeaderUI();
+      applyAllCollapseStates();
+    }
+
+    function updateModeHeaderUI() {
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      const label = document.getElementById("activeModeLabel");
+      const desc = document.getElementById("activeModeDesc");
+      if (label) label.textContent = `目前模式：${cfg.name}`;
+      if (desc) desc.textContent = cfg.desc;
+    }
+
+    function selectMode(modeKey) {
+      if (!MODE_CONFIG[modeKey]) return;
+      state.mode = modeKey;
+      const cfg = MODE_CONFIG[modeKey];
+
+      state.environmentLighting = cfg.environmentLighting;
+      state.startState = cfg.startState;
+      state.endState = cfg.endState;
+      state.seg0to5 = cfg.seg0to5;
+      state.seg5to10 = cfg.seg5to10;
+      state.seg10to15 = cfg.seg10to15;
+      state.refs = [...cfg.refs];
+
+      state.coreSubjectDirty = false;
+      state.coreSubject = cfg.coreSubject;
+      if ((state.cnSubject1 || "").trim()) applyChineseSubject1Sync(state.cnSubject1.trim(), true);
+
+      syncInputsFromState();
+      rebuildAllOutputs();
+      saveState();
+    }
+
+    function applyCurrentModeDefaults() {
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      state.coreSubject = cfg.coreSubject;
+      state.environmentLighting = cfg.environmentLighting;
+      state.startState = cfg.startState;
+      state.endState = cfg.endState;
+      state.seg0to5 = cfg.seg0to5;
+      state.seg5to10 = cfg.seg5to10;
+      state.seg10to15 = cfg.seg10to15;
+      state.refs = [...cfg.refs];
+      state.coreSubjectDirty = false;
+      if ((state.cnSubject1 || "").trim()) applyChineseSubject1Sync(state.cnSubject1.trim(), true);
+      syncInputsFromState();
+      rebuildAllOutputs();
+      saveState();
+      flashStatus("已套用目前模式預設");
+    }
+
+    // 填入中文主體 1 時自動同步至核心主體與 0–5s 時間軸起段
+    function applyChineseSubject1Sync(text, updateCore = true) {
+      const body = (state.seg0to5 || "").replace(/^0-5s(?:\s*\[[^\]]*\])?:\s*/, "");
+      state.seg0to5 = text ? `0-5s [${text}]: ${body}` : `0-5s: ${body}`;
+      if (text && updateCore) {
+        const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+        state.coreSubject = `${text}（${cfg.name}）with coherent structure and realistic material motion`;
+      }
+    }
+
+    function fillChineseComboSample() {
+      const samplesByMode = {
+        inflate: {
+          s1: "迷你霧面奶茶色保溫瓶",
+          s2: "防滑矽膠底座與圓潤瓶身",
+          s3: "充氣膨脹後的飽滿圓潤保溫瓶",
+          pref: "自然光木桌、保留真實材質紋理、三段 5 秒使用同一首背景音樂無縫相接"
+        },
+        assemble: {
+          s1: "散落桌面零件的鋁合金桌面收納架",
+          s2: "卡榫與橫桿組件",
+          s3: "完整組裝後的立體桌面收納架",
+          pref: "乾淨書桌自然光、對齊卡合動態、三段 5 秒使用同一首背景音樂無縫相接"
+        },
+        sprout: {
+          s1: "剛冒出嫩芽的小盆栽",
+          s2: "舒展中的嫩葉與莖幹",
+          s3: "枝葉茂密的完整盆栽",
+          pref: "窗邊柔和自然光、循序生長節奏、三段 5 秒使用同一首背景音樂無縫相接"
+        },
+        unfold: {
+          s1: "折疊扁平的磁吸折疊收納盒",
+          s2: "展開中的側板與折線",
+          s3: "完全展開的立體收納盒",
+          pref: "明亮桌面自然光、順著折線展開、三段 5 秒使用同一首背景音樂無縫相接"
+        }
+      };
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      const picked = samplesByMode[state.mode] || samplesByMode.inflate;
+      state.cnSubject1 = picked.s1;
+      state.cnSubject2 = picked.s2;
+      state.cnSubject3 = picked.s3;
+      state.cnPreferences = picked.pref;
+      state.environmentLighting = cfg.environmentLighting;
+      state.startState = cfg.startState;
+      state.endState = cfg.endState;
+      state.coreSubjectDirty = false;
+      applyChineseSubject1Sync(picked.s1, true);
+      syncInputsFromState();
+      rebuildAllOutputs();
+      saveState();
+      flashStatus("已填入中文組合案例");
+    }
+
+    const FIELD_RULES = [
+      { key: "coreSubject",         re: /^(core\s*)?(subject|商品|主體|核心)/ },
+      { key: "environmentLighting", re: /^(env|environment|lighting|環境|光線|背景)/ },
+      { key: "startState",          re: /^(start|起點|整體起點)/ },
+      { key: "endState",            re: /^(end|終點|整體終點)/ },
+      { key: "seg0to5",             re: /^(0\s*[-–—~]\s*5\s*s?|第一段)/ },
+      { key: "seg5to10",            re: /^(5\s*[-–—~]\s*10\s*s?|第二段)/ },
+      { key: "seg10to15",           re: /^(10\s*[-–—~]\s*15\s*s?|第三段)/ }
+    ];
+    const SEG_PREFIX = { seg0to5: "0-5s", seg5to10: "5-10s", seg10to15: "10-15s" };
+
+    function parseSmart(raw) {
+      const result = {};
+      let currentKey = null;
+      raw.split(/\r?\n/).forEach((line) => {
+        const clean = line.replace(/\*\*/g, "").replace(/^[\s>\-•#]+/, "").replace(/^\d+[.)]\s+/, "").trim();
+        if (!clean) return;
+        const m = clean.match(/^([^:：]{1,45})[:：]\s*(.*)$/);
+        if (m) {
+          const label = m[1].toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/\s*&\s*|\s*\/\s*/g, " ").trim();
+          const rule = FIELD_RULES.find((r) => r.re.test(label));
+          if (rule) { currentKey = rule.key; result[currentKey] = m[2]; return; }
+        }
+        if (currentKey) result[currentKey] = (result[currentKey] + " " + clean).trim();
+      });
+      Object.keys(result).forEach((k) => { if (!result[k].trim()) delete result[k]; });
+      return result;
+    }
+
+    function runSmartParse(btnEl) {
+      const raw = (state.smartParseInput || "").trim();
+      const feedback = document.getElementById("smartParseFeedback");
+      if (!raw) {
+        if (feedback) feedback.textContent = "請先在上方輸入框貼上要解析的文字。";
+        return;
+      }
+      let result = parseSmart(raw);
+      if (Object.keys(result).length === 0) {
+        const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const keys = ["coreSubject", "environmentLighting", "seg0to5", "seg5to10", "seg10to15"];
+        keys.forEach((k, i) => { if (lines[i]) result[k] = lines[i]; });
+      }
+      Object.entries(result).forEach(([k, v]) => {
+        state[k] = SEG_PREFIX[k] ? `${SEG_PREFIX[k]}: ${v}` : v;
+        if (k === "coreSubject") state.coreSubjectDirty = true;
+      });
+      const n = Object.keys(result).length;
+      syncInputsFromState();
+      rebuildAllOutputs();
+      saveState();
+      if (feedback) {
+        feedback.textContent = n
+          ? `已完成智慧解析，更新 ${n} 個欄位（已保留鎖定運鏡與同一首無縫背景音樂設定）。`
+          : "沒有辨識到任何欄位，請確認標籤格式（如 Subject:、0-5s:）。";
+      }
+      if (btnEl && n) flashButtonText(btnEl, "已全填！");
+    }
+
+    function getGuardrailsList() {
+      const list = [];
+      if (state.guardContactShadow) list.push("Grounded contact shadows and realistic table support with zero floating or clipping.");
+      if (state.guardIdentityLock) list.push("Strict subject identity, texture, and color consistency across all frames.");
+      if (state.guardNoFakeGlitch) list.push("No cheap visual effects, random sparks, or jarring cuts; natural physical motion only.");
+      if (state.guardSeamlessAudio) list.push("One single continuous background music track seamlessly connected across 0-5s, 5-10s, and 10-15s with zero song change.");
+      return list;
+    }
+
+    function buildTranslationInstructionText() {
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      const s1 = (state.cnSubject1 || "").trim() || "(未填寫，請依轉化模式生成主體 1)";
+      const s2 = (state.cnSubject2 || "").trim() || "(無)";
+      const s3 = (state.cnSubject3 || "").trim() || "(無)";
+      const pref = (state.cnPreferences || "").trim() || "(無額外偏好)";
+      return [
+        "請將以下中文短影音轉化企劃轉譯為專業英文提示詞，並依序輸出 Core Subject、Environment & Lighting、Start State、End State、0-5s、5-10s、10-15s：",
+        `- 核心轉化模式：${cfg.name}`,
+        `- 中文主體 1（0–5s）：${s1}`,
+        `- 中文主體 2：${s2}`,
+        `- 中文主體 3：${s3}`,
+        `- 補充偏好：${pref}`,
+        `- 輸出風格：${state.translationTargetStyle}`,
+        `- 音樂規則：三段 5 秒必須使用同一首背景音樂並無縫相接；@0–@5 為共 6 張關鍵畫面參考圖槽位（@0 至 @5），非秒數。`
+      ].join("\n");
+    }
+
+    function buildTimelineText() {
+      return [
+        `[15-SECOND TIMELINE (3 x 5S) | Mode: ${(MODE_CONFIG[state.mode] || MODE_CONFIG.inflate).name}]`,
+        `Audio Continuity: ${state.musicTrackStyle} | ${state.audioContinuityRule}`,
+        `0-5s: ${state.seg0to5}`,
+        `5-10s: ${state.seg5to10}`,
+        `10-15s: ${state.seg10to15}`
+      ].join("\n");
+    }
+
+    function buildAllRefsText() {
+      return state.refs
+        .map((r, idx) => `[@${idx} Reference Image Slot ${idx + 1} of 6 (@0-@5)]: ${r}`)
+        .join("\n");
+    }
+
+    function buildFullVideoPromptText() {
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      const guards = getGuardrailsList().join(" ");
+      const subj = getEffectiveCoreSubject();
+      const env = getEffectiveEnvironment();
+      const startS = getEffectiveStartState();
+      const endS = getEffectiveEndState();
+      return [
+        `[15-SECOND FULL VIDEO PROMPT | ${cfg.name}]`,
+        `Core Subject & Texture: ${subj}`,
+        `Environment, Tabletop, Lighting & Background: ${env}`,
+        `Start State: ${startS}`,
+        `End State: ${endS}`,
+        `Camera Lock: ${state.cameraLock}`,
+        `Background Music (Single Continuous Track Across 0-15s): ${state.musicTrackStyle}. ${state.audioContinuityRule}.`,
+        `Timeline (3 x 5s Seamless Progression):`,
+        `- ${state.seg0to5}`,
+        `- ${state.seg5to10}`,
+        `- ${state.seg10to15}`,
+        `Reference Slots Context (@0-@5 are 6 keyframe reference image slots, not seconds): ${state.refs.map((r, i) => `@${i}: ${r}`).join(" | ")}`,
+        `Guardrails: ${guards}`
+      ].join("\n");
+    }
+
+    function buildFlow360pText() {
+      const cfg = MODE_CONFIG[state.mode] || MODE_CONFIG.inflate;
+      const subj = getEffectiveCoreSubject();
+      const env = getEffectiveEnvironment();
+      const startS = getEffectiveStartState();
+      const endS = getEffectiveEndState();
+      const baseCtx = `${subj} | ${env} | Start: ${startS} | End: ${endS} | ${state.cameraLock} | Same single continuous BGM track seamless across all three 5s parts.`;
+      return [
+        `[STEP 2B · FLOW 360P (3 x 5S) DRAFT PROMPTS | ${cfg.name}]`,
+        `Part 1 (0-5s, 360p draft): ${state.seg0to5} — ${baseCtx}`,
+        `Part 2 (5-10s, 360p draft): ${state.seg5to10} — ${baseCtx}`,
+        `Part 3 (10-15s, 360p draft): ${state.seg10to15} — ${baseCtx}`
+      ].join("\n");
+    }
+
+    function rebuildAllOutputs() {
+      const tBox = document.getElementById("generatedTranslationBox");
+      const fBox = document.getElementById("fullVideoPromptBox");
+      const flowBox = document.getElementById("flow360pPromptBox");
+      if (tBox) tBox.value = buildTranslationInstructionText();
+      if (fBox) fBox.value = buildFullVideoPromptText();
+      if (flowBox) flowBox.value = buildFlow360pText();
+      refreshOut();
+    }
+
+    function toggleSection(sectionId) {
+      const current = Boolean(state.collapsed[sectionId]);
+      state.collapsed[sectionId] = !current;
+      applySectionCollapseUI(sectionId, state.collapsed[sectionId]);
+      saveState();
+    }
+
+    function applySectionCollapseUI(sectionId, isCollapsed) {
+      const body = document.getElementById(`body_${sectionId}`);
+      const chevron = document.getElementById(`chevron_${sectionId}`);
+      const label = document.getElementById(`label_${sectionId}`);
+      const header = document.querySelector(`[onclick="toggleSection('${sectionId}')"]`);
+      if (header) header.setAttribute("aria-expanded", String(!isCollapsed));
+      if (body) {
+        if (isCollapsed) {
+          body.classList.add("collapsed");
+        } else {
+          body.classList.remove("collapsed");
+        }
+      }
+      if (chevron) {
+        chevron.textContent = isCollapsed ? "▶" : "▼";
+      }
+      if (label) {
+        label.textContent = isCollapsed ? "展開" : "收合";
+      }
+    }
+
+    function applyAllCollapseStates() {
+      COLLAPSIBLE_IDS.forEach((id) => {
+        applySectionCollapseUI(id, Boolean(state.collapsed[id]));
+      });
+    }
+
+    async function copyText(text, btnEl, successLabel = "已複製") {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      } catch (err) {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+        document.body.removeChild(temp);
+      }
+      if (ok) {
+        if (btnEl) flashButtonText(btnEl, successLabel);
+        toast(successLabel);
+      } else {
+        toast("複製失敗，請手動複製");
+      }
+    }
+
+    function toast(msg) {
+      let t = document.getElementById("toast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "toast";
+        t.className = "fixed bottom-5 right-5 z-50 px-4 py-2 rounded-xl bg-slate-100 text-slate-900 text-sm shadow-xl transition-opacity";
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.opacity = 1;
+      clearTimeout(t._t);
+      t._t = setTimeout(() => { t.style.opacity = 0; }, 1600);
+    }
+
+    function flashButtonText(btnEl, label) {
+      if (!btnEl) return;
+      if (!btnEl.dataset.origText) {
+        btnEl.dataset.origText = btnEl.textContent.trim();
+      }
+      btnEl.textContent = label;
+      clearTimeout(btnEl._flashTimer);
+      btnEl._flashTimer = setTimeout(() => {
+        btnEl.textContent = btnEl.dataset.origText;
+      }, 1400);
+    }
+
+    function flashStatus(msg) {
+      const badge = document.getElementById("saveStatusBadge");
+      if (!badge) return;
+      badge.textContent = msg;
+      clearTimeout(badge._t);
+      badge._t = setTimeout(() => {
+        badge.textContent = "狀態已自動儲存";
+      }, 1800);
+    }
+
+    function copyTranslationPrompt(btnEl) {
+      copyText(buildTranslationInstructionText(), btnEl, "已複製轉譯指令");
+    }
+
+    function copyTimelineOnly(btnEl) {
+      copyText(buildTimelineText(), btnEl, "已複製時間軸");
+    }
+
+    function copyAllRefs(btnEl) {
+      copyText(buildAllRefsText(), btnEl, "已複製 @0–@5");
+    }
+
+    function copySingleRef(index, btnEl) {
+      const val = state.refs[index] || "";
+      copyText(`[@${index} Reference Image Slot (@0-@5)]: ${val}`, btnEl, `已複製 @${index}`);
+    }
+
+    function copyTimelineAndRefs(btnEl) {
+      const combined = `${buildTimelineText()}\n\n${buildAllRefsText()}`;
+      copyText(combined, btnEl, "已合併複製");
+    }
+
+    function copyFullVideoPrompt(btnEl) {
+      copyText(buildFullVideoPromptText(), btnEl, "已複製 15 秒完整提示詞");
+    }
+
+    function copyFlow360pPrompt(btnEl) {
+      copyText(buildFlow360pText(), btnEl, "已複製 Flow 360p");
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        flashStatus("⚠ 無法儲存（瀏覽器儲存空間受限）");
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+        state = {
+          ...createDefaultState(),
+          ...parsed,
+          mode: MODE_CONFIG[parsed.mode] ? parsed.mode : "inflate",
+          refs: Array.isArray(parsed.refs) && parsed.refs.length === 6 ? parsed.refs : [...MODE_CONFIG.inflate.refs],
+          collapsed: {
+            ...createDefaultState().collapsed,
+            ...(parsed.collapsed && typeof parsed.collapsed === "object" ? parsed.collapsed : {})
+          }
+        };
+      } catch (e) {
+        // 忽略無效 JSON
+      }
+    }
+
+    function requestResetAll() {
+      const bar = document.getElementById("resetConfirmBar");
+      if (bar) bar.classList.remove("hidden");
+    }
+
+    function cancelResetAll() {
+      const bar = document.getElementById("resetConfirmBar");
+      if (bar) bar.classList.add("hidden");
+    }
+
+    function confirmResetAll() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      cancelResetAll();
+      syncInputsFromState();
+      rebuildAllOutputs();
+      flashStatus("已重設為預設狀態");
+    }
+
+    const OUT_TABS = {
+      full:     { label: "完整提示詞",   build: buildFullVideoPromptText },
+      flow:     { label: "Flow 360p",    build: buildFlow360pText },
+      timeline: { label: "時間軸",       build: buildTimelineText },
+      refs:     { label: "@0–@5 參考圖", build: buildAllRefsText }
+    };
+    let activeTab = "full";
+
+    function renderOutTabs() {
+      const el = document.getElementById("outTabs");
+      if (!el) return;
+      el.innerHTML = Object.entries(OUT_TABS).map(([k, t]) =>
+        `<button type="button" onclick="setTab('${k}')" class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer transition ${
+          k === activeTab ? "bg-purple-600 text-white" : "bg-slate-800 text-slate-300 hover:bg-slate-700"}">${t.label}</button>`
+      ).join("");
+    }
+    function setTab(k) { activeTab = k; renderOutTabs(); refreshOut(); }
+    function refreshOut() {
+      const box = document.getElementById("outBox");
+      if (box) box.value = OUT_TABS[activeTab].build();
+    }
+    function copyActiveTab(btn) { copyText(OUT_TABS[activeTab].build(), btn, "已複製此頁"); }
+    function copyEverything(btn) {
+      copyText(Object.values(OUT_TABS).map((t) => t.build()).join("\n\n"), btn, "已全部複製");
+    }
+    function setAllSections(collapsed) {
+      COLLAPSIBLE_IDS.forEach((id) => { state.collapsed[id] = collapsed; });
+      applyAllCollapseStates();
+      saveState();
+    }
+
+    function bindEvents() {
+      document.querySelectorAll(".persist-input").forEach((el) => {
+        const evtName = el.type === "checkbox" || el.tagName === "SELECT" ? "change" : "input";
+        el.addEventListener(evtName, () => {
+          if (!(el.id in state)) return;
+          state[el.id] = el.type === "checkbox" ? el.checked : el.value;
+          if (el.id === "coreSubject") state.coreSubjectDirty = true;
+          if (el.id === "cnSubject1") {
+            applyChineseSubject1Sync(el.value.trim(), !state.coreSubjectDirty);
+            const coreEl = document.getElementById("coreSubject");
+            const seg0El = document.getElementById("seg0to5");
+            if (coreEl) coreEl.value = state.coreSubject;
+            if (seg0El) seg0El.value = state.seg0to5;
+          }
+          rebuildAllOutputs();
+          saveState();
+        });
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      syncInputsFromState();
+      bindEvents();
+      renderOutTabs();
+      rebuildAllOutputs();
+    });
+  </script>
+</body>
+</html>
