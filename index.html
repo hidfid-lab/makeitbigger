@@ -18,7 +18,7 @@
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-rose-500 selection:text-white">
-  <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+  <div class="max-w-7xl mx-auto px-4 py-6 pb-24 lg:pb-6 space-y-6">
 
     <!-- 頂部工具列：徽章、狀態提示、套用預設與非阻斷重設 -->
     <header class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -92,7 +92,7 @@
         <!-- 左 1：選擇核心轉化模式 -->
         <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <label for="modeSelect" class="text-base font-bold text-white">選擇核心轉化模式</label>
+            <label for="modeSelect" class="text-base font-bold text-white">① 選擇核心轉化模式</label>
             <select
               id="modeSelect"
               onchange="selectMode(this.value)"
@@ -120,7 +120,7 @@
             >
               <span id="chevron_sec_translation_helper" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
               <div>
-                <div class="font-bold text-white group-hover:text-rose-300 transition">CHINESE SUBJECT & TRANSLATION HELPER · 中翻英轉譯指令</div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">② CHINESE SUBJECT & TRANSLATION HELPER · 中翻英轉譯指令</div>
                 <div class="text-xs text-slate-400 mt-0.5">輸入 1～3 個中文主體與補充偏好，產生中翻英轉譯指令給 AI</div>
               </div>
             </button>
@@ -278,7 +278,7 @@
             >
               <span id="chevron_sec_core_subject_audio" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
               <div>
-                <div class="font-bold text-white group-hover:text-rose-300 transition">CORE SUBJECT, CAMERA & AUDIO</div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">③ CORE SUBJECT, CAMERA & AUDIO</div>
                 <div class="text-xs text-slate-400 mt-0.5">以下四項主體與起終點欄位皆為選填，切換模式、套用預設、填中文案例或智慧解析時會自動帶入；留白時會自動略過或以安全預設補齊</div>
                 <div class="mt-1.5">
                   <span class="inline-block px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-rose-950/80 text-rose-300 border border-rose-700/40">
@@ -410,6 +410,13 @@
         </section>
 
         <!-- 右 1：15-SECOND TIMELINE (3 × 5S) · 三段 5 秒時間軸細節 -->
+        <!-- 右 2：@0 – @5 REFERENCE IMAGES · 起點與終點參考圖提示詞（@0 – @5） -->
+      </div>
+
+      <!-- 右欄（5/12） -->
+      <div class="lg:col-span-5 space-y-5">
+
+
         <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_timeline">
           <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
             <button
@@ -419,7 +426,7 @@
             >
               <span id="chevron_sec_timeline" class="text-rose-400 text-xs font-mono mt-1 transition-transform">▶</span>
               <div>
-                <div class="font-bold text-white group-hover:text-rose-300 transition">15-SECOND TIMELINE (3 × 5S) · 三段 5 秒時間軸細節</div>
+                <div class="font-bold text-white group-hover:text-rose-300 transition">④ 15-SECOND TIMELINE (3 × 5S) · 三段 5 秒時間軸細節</div>
                 <div class="text-xs text-slate-400 mt-0.5">0–5s / 5–10s / 10–15s 三段推進・同一首背景音樂無縫相接</div>
               </div>
             </button>
@@ -455,7 +462,6 @@
           </div>
         </section>
 
-        <!-- 右 2：@0 – @5 REFERENCE IMAGES · 起點與終點參考圖提示詞（@0 – @5） -->
         <section class="bg-slate-900 border border-slate-800 rounded-2xl shadow-lg overflow-hidden" data-collapsible-section="sec_ref_images">
           <div class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 bg-slate-900/90 border-b border-slate-800/80">
             <button
@@ -478,22 +484,26 @@
           </div>
         </section>
 
-      </div>
-
-      <!-- 右欄（5/12） -->
-      <div class="lg:col-span-5 space-y-5">
-
-        <!-- 輸出面板（四分頁・固定於視窗內） -->
-        <section class="bg-slate-900 border border-purple-500/50 rounded-2xl shadow-xl overflow-hidden lg:sticky lg:top-4">
-          <div class="px-4 pt-3 pb-1 text-xs font-bold text-purple-200">輸出面板 · 三段同一首音樂無縫相接</div>
-          <div id="outTabs" class="flex gap-1.5 p-2 border-b border-purple-500/30 overflow-x-auto"></div>
-          <textarea id="outBox" rows="16" readonly aria-label="輸出內容"
-            class="w-full bg-slate-950 p-3.5 text-xs leading-relaxed font-mono text-purple-100 focus:outline-none"></textarea>
-          <div class="flex gap-2 p-3 border-t border-purple-500/30">
-            <button type="button" onclick="copyActiveTab(this)"
-              class="flex-1 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-sm font-semibold text-white transition cursor-pointer">複製此頁</button>
-            <button type="button" onclick="copyEverything(this)"
-              class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 border border-slate-700 transition cursor-pointer">全部複製</button>
+        <!-- 輸出面板（可開合・固定於視窗內） -->
+        <section class="bg-slate-900 border border-purple-500/50 rounded-2xl shadow-xl overflow-hidden lg:sticky lg:top-4" data-collapsible-section="sec_output_panel">
+          <button type="button" onclick="toggleSection('sec_output_panel')" aria-expanded="true"
+            class="w-full px-5 py-3.5 flex items-start gap-2.5 text-left cursor-pointer group bg-purple-950/40 border-b border-purple-500/30">
+            <span id="chevron_sec_output_panel" class="text-purple-300 text-xs font-mono mt-1">▼</span>
+            <div>
+              <div class="font-bold text-purple-200 group-hover:text-white transition">⑤ 輸出面板 · 三段同一首音樂無縫相接</div>
+              <div class="text-xs text-purple-300/80 mt-0.5">完整提示詞／Flow 360p／時間軸／@0–@5 參考圖，可開合</div>
+            </div>
+          </button>
+          <div id="body_sec_output_panel" class="panel-content">
+            <div id="outTabs" class="flex gap-1.5 p-2 border-b border-purple-500/30 overflow-x-auto"></div>
+            <textarea id="outBox" rows="12" readonly aria-label="輸出內容"
+              class="w-full bg-slate-950 p-3.5 text-xs leading-relaxed font-mono text-purple-100 focus:outline-none"></textarea>
+            <div class="flex gap-2 p-3 border-t border-purple-500/30">
+              <button type="button" onclick="copyActiveTab(this)"
+                class="flex-1 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-sm font-semibold text-white transition cursor-pointer">複製此頁</button>
+              <button type="button" onclick="copyEverything(this)"
+                class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm text-slate-200 border border-slate-700 transition cursor-pointer">全部複製</button>
+            </div>
           </div>
         </section>
 
@@ -524,6 +534,11 @@
       </div>
     </div>
 
+  </div>
+
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 p-3 bg-slate-950/95 border-t border-purple-500/40 backdrop-blur" style="padding-bottom:calc(0.75rem + env(safe-area-inset-bottom,0px))">
+    <button type="button" onclick="copyText(buildFullVideoPromptText(), this, '已複製完整提示詞')"
+      class="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-sm font-semibold text-white cursor-pointer">複製完整提示詞</button>
   </div>
 
   <script>
@@ -627,7 +642,8 @@
       "sec_physics_guardrails",
       "sec_timeline",
       "sec_ref_images",
-      "sec_user_guide"
+      "sec_user_guide",
+      "sec_output_panel"
     ];
 
     function createDefaultState() {
@@ -656,16 +672,17 @@
         seg10to15: MODE_CONFIG.inflate.seg10to15,
         refs: [...MODE_CONFIG.inflate.refs],
         collapsed: {
-          sec_translation_helper: true,
+          sec_translation_helper: false,
           sec_generated_translation: true,
           sec_smart_parse: true,
-          sec_core_subject_audio: true,
+          sec_core_subject_audio: false,
           sec_physics_guardrails: true,
           sec_timeline: true,
           sec_ref_images: true,
           sec_full_video_prompt: true,
           sec_flow_360p: true,
-          sec_user_guide: true
+          sec_user_guide: true,
+          sec_output_panel: false
         }
       };
     }
